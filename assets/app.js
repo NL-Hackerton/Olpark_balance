@@ -328,17 +328,17 @@
         '<span class="pct grade g-' + s.g.i + '">' + s.g.t + "</span></li>";
     }).join("");
 
-    var basePeak = Math.max.apply(null, sim.series.map(function (r) { return r.base; }));
-    var cars = eventCars(aud, weather);
-    var existingCars = existing.reduce(function (s, e) {
-      return s + eventCars(Math.round(VENUES[e.venue].cap * VENUES[e.venue].rate), weather);
-    }, 0);
-    var peakCars = Math.round(sim.series.reduce(function (a, b) { return b.pct > a.pct ? b : a; }).ev);
+    var simExistingOnly = simulate(date, existing, weather);
+    var k = 0, bestPct = -1;
+    sim.series.forEach(function (r, i) { if (r.pct > bestPct) { bestPct = r.pct; k = i; } });
+    var peakBase = sim.series[k].base;
+    var existEv = simExistingOnly.series[k] ? simExistingOnly.series[k].ev : 0;
+    var newEv = Math.max(0, sim.series[k].ev - existEv);
     var rows = [
-      ["기준선 최대 수요(비공연)", num(Math.round(basePeak * CAP / 100)) + "대", basePeak + "%"],
-      ["기존 공연 " + existing.length + "건", num(existingCars) + "대", "+" + Math.round(existingCars / CAP * 100) + "%p"],
-      ["신규 행사 유입", num(cars) + "대", "+" + Math.round(cars / CAP * 100) + "%p"],
-      ["합계(최대 시점)", num(Math.round(basePeak * CAP / 100) + peakCars) + "대", sim.peak + "%"],
+      ["기준선 최대 수요(비공연)", num(Math.round(peakBase * CAP / 100)) + "대", peakBase + "%"],
+      ["기존 공연 " + existing.length + "건", num(Math.round(existEv)) + "대", "+" + Math.round(existEv / CAP * 100) + "%p"],
+      ["신규 행사 유입", num(Math.round(newEv)) + "대", "+" + Math.round(newEv / CAP * 100) + "%p"],
+      ["합계(최대 시점)", num(Math.round(peakBase * CAP / 100 + sim.series[k].ev)) + "대", sim.peak + "%"],
       ["주차면 대비 초과", sim.over > 0 ? num(sim.over) + "대" : "0대", sim.over > 0 ? "수용 초과" : "수용 범위"]
     ];
     $("calcTable").innerHTML = "<thead><tr><th>구분</th><th>값</th><th style='text-align:right'>이용률</th></tr></thead><tbody>" +
