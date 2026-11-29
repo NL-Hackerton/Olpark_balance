@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OLPARK Balance · 올림픽공원 혼잡 분산 코파일럿</title>
+<meta name="description" content="한국체육산업개발 공공데이터(공연정보·주차현황·혼잡도)를 활용해 공연·대관 일정의 주차 수요를 미리 계산하고 관람객의 도착·출차를 분산시키는 프로토타입">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 4.5a11.5 11.5 0 0 1 0 23z" fill="currentColor"/></svg>
+    </div>
+    <div class="brand-text">
+      <h1>OLPARK <span>Balance</span></h1>
+      <p>공연·대관 일정과 주차 수요를 함께 설계하는 혼잡 분산 코파일럿</p>
+    </div>
+  </div>
+  <div class="live">
+    <span class="dot" aria-hidden="true"></span>
+    <span>실시간 주차 <b id="liveParking">–</b> <small>/ 2,200면</small></span>
+    <span class="ts">데이터 기준 <span id="dataTs">–</span></span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab is-active" role="tab" data-tab="visitor">관람객 안내</button>
+  <button class="tab" role="tab" data-tab="sim">일정 시뮬레이터</button>
+  <button class="tab" role="tab" data-tab="cal">분산 캘린더</button>
+  <button class="tab tab-plain" role="tab" data-tab="about">데이터·모델</button>
+</nav>
+
+<main>
+
+<!-- ============ 관람객 안내 ============ -->
+<section id="tab-visitor" class="panel">
+  <div class="picker card">
+    <label for="eventSelect">관람할 공연</label>
+    <select id="eventSelect"></select>
+    <div class="picker-meta">
+      <span id="pickVenue" class="pill">–</span>
+      <span id="pickTime" class="pill">–</span>
+      <span id="pickWeather" class="pill pill-ghost">맑음</span>
+    </div>
+  </div>
+
+  <div class="hero card" id="visitorHero">
+    <div class="hero-left">
+      <p class="eyebrow">이 공연 기준 예상 주차 최대 이용률</p>
+      <div class="hero-num"><span id="heroPct">–</span><small>%</small></div>
+      <div class="grade" id="heroGrade">–</div>
+    </div>
+    <div class="hero-right">
+      <p class="eyebrow">만차 예상 구간</p>
+      <p class="hero-time" id="heroWindow">–</p>
+      <p class="hero-sub" id="heroSub">–</p>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <article class="card tip">
+      <div class="tip-head"><span class="ico">🕒</span><h3>도착 권장</h3></div>
+      <p class="big" id="tipArrive">–</p>
+      <p class="muted" id="tipArriveSub">–</p>
+    </article>
+    <article class="card tip">
+      <div class="tip-head"><span class="ico">🅿️</span><h3>주차구역</h3></div>
+      <p class="big" id="tipZone">–</p>
+      <p class="muted" id="tipZoneSub">–</p>
+    </article>
+    <article class="card tip">
+      <div class="tip-head"><span class="ico">🚗</span><h3>출차 회피</h3></div>
+      <p class="big" id="tipExit">–</p>
+      <p class="muted" id="tipExitSub">–</p>
+    </article>
+  </div>
+
+  <div class="card chart-card">
+    <div class="card-head">
+      <h3>시간대별 예상 주차 이용률</h3>
+      <div class="legend">
+        <span><i class="sw s1"></i>원활</span><span><i class="sw s2"></i>다소혼잡</span>
+        <span><i class="sw s3"></i>혼잡</span><span><i class="sw s4"></i>만차</span>
+      </div>
+    </div>
+    <div id="visitorChart" class="chart"></div>
+    <p class="foot" id="chartFoot"></p>
+  </div>
+
+  <div class="grid2">
+    <article class="card">
+      <h3>만차일 때 대안</h3>
+      <ul class="alt">
+        <li><b>5호선 올림픽공원역</b> → KSPO DOME 도보 9분 (0.6km)</li>
+        <li><b>8호선 몽촌토성역</b> → 남2문 방면 도보 약 28분 (1.9km)</li>
+        <li>주차요금 10분당 600원 · 일 최대 20,000원 <span class="muted">(공연 관람 할인 없음)</span></li>
+      </ul>
+    </article>
+    <article class="card">
+      <h3>사전 알림 <span class="muted small">(데모)</span></h3>
+      <ol class="alerts" id="alertList"></ol>
+      <button class="btn" id="subscribeBtn" type="button">이 공연 알림 받기</button>
+    </article>
+  </div>
+</section>
+
+<!-- ============ 일정 시뮬레이터 ============ -->
+<section id="tab-sim" class="panel" hidden>
+  <div class="card">
+    <div class="card-head"><h3>대관·공연 일정 사전 검토</h3><p class="muted small">일정을 확정하기 전에 주차 영향을 먼저 계산합니다.</p></div>
+    <form class="sim-form" id="simForm">
+      <div class="field">
+        <label for="simDate">날짜</label>
+        <input type="date" id="simDate" value="2026-12-19" min="2026-11-29" max="2027-01-31">
+      </div>
+      <div class="field">
+        <label for="simVenue">공연장</label>
+        <select id="simVenue"></select>
+      </div>
+      <div class="field">
+        <label for="simStart">시작 시각</label>
+        <select id="simStart"></select>
+      </div>
+      <div class="field">
+        <label for="simAud">예상 관객 <output id="simAudOut">10,000명</output></label>
+        <input type="range" id="simAud" min="500" max="15000" step="100" value="10000">
+      </div>
+      <div class="field">
+        <label for="simWeather">날씨</label>
+        <select id="simWeather">
+          <option value="clear">맑음</option>
+          <option value="rain">비</option>
+        </select>
+      </div>
+    </form>
+  </div>
+
+  <div class="sim-result">
+    <div class="card result-main">
+      <div class="result-head">
+        <div>
+          <p class="eyebrow">예상 최대 주차 이용률</p>
+          <div class="hero-num"><span id="simPct">–</span><small>%</small></div>
+          <div class="grade" id="simGrade">–</div>
+        </div>
+        <div class="result-facts">
+          <p><span>만차 구간</span><b id="simWindow">–</b></p>
+          <p><span>최대 초과 수요</span><b id="simOver">–</b></p>
+          <p><span>그 날 기존 공연</span><b id="simExisting">–</b></p>
+        </div>
+      </div>
+      <div id="simChart" class="chart"></div>
+    </div>
+    <div class="card">
+      <h3>대체 일정 제안</h3>
+      <p class="muted small">같은 날 다른 시작 시각과 전후 3일을 함께 계산해 혼잡이 낮은 순서로 제안합니다.</p>
+      <ol class="slots" id="slotList"></ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>계산 근거</h3>
+    <table class="calc" id="calcTable"></table>
+  </div>
+</section>
+
+<!-- ============ 분산 캘린더 ============ -->
+<section id="tab-cal" class="panel" hidden>
+  <div class="card">
+    <div class="card-head">
+      <h3>2026년 12월 혼잡 예보</h3>
+      <div class="legend">
+        <span><i class="sw s1"></i>원활</span><span><i class="sw s2"></i>다소혼잡</span>
+        <span><i class="sw s3"></i>혼잡</span><span><i class="sw s4"></i>만차</span>
+      </div>
+    </div>
+    <div class="cal" id="calendar"></div>
+    <p class="foot">날짜를 누르면 그 날 공연과 예상 혼잡을 볼 수 있습니다. 셀 숫자는 그 날 예상 최대 주차 이용률입니다.</p>
+  </div>
+  <div class="card" id="calDetail">
+    <h3>날짜를 선택하세요</h3>
+  </div>
+</section>
+
+<!-- ============ 데이터·모델 ============ -->
+<section id="tab-about" class="panel" hidden>
+  <div class="card prose">
+    <h3>활용 공공데이터</h3>
+    <ul>
+      <li>한국체육산업개발주식회사_올림픽공원 공연정보 (오픈API, data.go.kr 3037877)</li>
+      <li>한국체육산업개발주식회사_올림픽공원 대관정보 (오픈API, 15015212)</li>
+      <li>한국체육산업개발주식회사_주차장 혼잡도 정보 (파일데이터 CSV, 15164156)</li>
+      <li>한국체육산업개발주식회사_실시간 주차현황 (오픈API, 15168686)</li>
+      <li>한국체육산업개발주식회사_올림픽공원 차량입출차·공연·날씨 연계 데이터 (15164822)</li>
+      <li>(공동활용) 기상청 단기예보</li>
+    </ul>
+    <h3>계산식 (프로토타입 v0.1)</h3>
+    <p class="mono">주차이용률(t) = 기준선(요일 · 시간대) + Σ행사 [ 도착차량(t) − 출차차량(t) ] ÷ 2,200 × 100</p>
+    <ul>
+      <li>행사 차량 수 = 예상 관객 × 승용차 분담률 20% ÷ 평균 재차인원 2.4명</li>
+      <li>도착 분포: 공연 시작 150분 전~시작 시각(피크 −45분), 출차 분포: 종료 후 0~120분(피크 +20분)</li>
+      <li>비 오는 날 승용차 분담률 10% 가산</li>
+      <li>분담률 20%는 2026-11-29 기관 예상 이용률(112%)과 계산값이 일치하도록 보정한 값입니다.</li>
+    </ul>
+    <h3>데이터 갱신 방식</h3>
+    <p>이 프로토타입은 2026-11-29 12:00 시점의 공개 API 응답을 내장해 오프라인에서도 동작합니다. 운영 버전에서는 서버가 <span class="mono" style="display:inline-block;padding:2px 6px">parkingorsApi.do</span>(실시간 주차)와 혼잡 예측 API를 5분 주기로 호출하고, 공연·대관 정보는 일 1회 동기화합니다.</p>
+    <h3>한계와 다음 단계</h3>
+    <p>기준선 표와 분담률은 현재 가정값입니다. 2단계에서는 2025년 연계데이터 7,803건과 입출차 240만 건으로 회귀 모델을 학습해 기준선을 대체하고, 주차장 혼잡도 CSV의 주차구역별 등급으로 구역 안내를 정교화합니다.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <p><b>OLPARK Balance</b> · 2026년도 공공데이터 활용 경진대회 출품 프로토타입 · 데이터: 한국체육산업개발(주) 공개 API 및 공공데이터포털 · 기상청</p>
+  <p class="muted small">표시된 예측은 공개 데이터와 가정값으로 계산한 참고값이며 실제 운영 결과와 다를 수 있습니다.</p>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
