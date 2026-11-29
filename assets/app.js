@@ -132,11 +132,15 @@
       g.push('<text x="' + sx(xm) + '" y="' + (y1 + 15) + '" text-anchor="middle" font-size="9.5" fill="#8a97a8">' + pad(h) + '시</text>');
     }
     // event markers
+    var usedLabel = {};
     sim.detail.forEach(function (d) {
       g.push('<line x1="' + sx(d.start) + '" x2="' + sx(d.start) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#0b3d64" stroke-width="1" stroke-dasharray="4 3" opacity=".55"/>');
       g.push('<line x1="' + sx(d.end) + '" x2="' + sx(d.end) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#0b3d64" stroke-width="1" stroke-dasharray="2 3" opacity=".32"/>');
-      var tx = Math.min(x1 - 4, Math.max(x0 + 4, sx(d.start)));
-      g.push('<text x="' + tx + '" y="' + (y0 + 9) + '" font-size="9" fill="#0b3d64" text-anchor="middle">' + hhmm(d.start) + ' 시작</text>');
+      if (!usedLabel[d.start]) {
+        usedLabel[d.start] = true;
+        var tx = Math.min(x1 - 4, Math.max(x0 + 4, sx(d.start)));
+        g.push('<text x="' + tx + '" y="' + (y0 + 9) + '" font-size="9" fill="#0b3d64" text-anchor="middle">' + hhmm(d.start) + ' 시작</text>');
+      }
     });
     // area
     var pts = sim.series.map(function (r) { return [sx(r.min + STEP / 2), sy(r.pct)]; });
@@ -335,9 +339,9 @@
     var existEv = simExistingOnly.series[k] ? simExistingOnly.series[k].ev : 0;
     var newEv = Math.max(0, sim.series[k].ev - existEv);
     var rows = [
-      ["기준선 최대 수요(비공연)", num(Math.round(peakBase * CAP / 100)) + "대", peakBase + "%"],
-      ["기존 공연 " + existing.length + "건", num(Math.round(existEv)) + "대", "+" + Math.round(existEv / CAP * 100) + "%p"],
-      ["신규 행사 유입", num(Math.round(newEv)) + "대", "+" + Math.round(newEv / CAP * 100) + "%p"],
+      ["기준선 최대 수요(비공연)", num(Math.round(peakBase * CAP / 100)) + "대", (peakBase).toFixed(1) + "%"],
+      ["기존 공연 " + existing.length + "건", num(Math.round(existEv)) + "대", "+" + (existEv / CAP * 100).toFixed(1) + "%p"],
+      ["신규 행사 유입", num(Math.round(newEv)) + "대", "+" + (newEv / CAP * 100).toFixed(1) + "%p"],
       ["합계(최대 시점)", num(Math.round(peakBase * CAP / 100 + sim.series[k].ev)) + "대", sim.peak + "%"],
       ["주차면 대비 초과", sim.over > 0 ? num(sim.over) + "대" : "0대", sim.over > 0 ? "수용 초과" : "수용 범위"]
     ];
