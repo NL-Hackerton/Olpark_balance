@@ -234,7 +234,7 @@
     var zoneHot = g.i >= 3;
     $("tipZone").textContent = zoneHot ? (venue.zone === "남2문" ? "북2문 권장" : "남2문 권장") : venue.zone + " 권장";
     $("tipZoneSub").textContent = zoneHot
-      ? venue.zone + "(공연장 최근접)이 먼저 찹니다. 한 구역 옆으로 옮기면 대기 10~15분을 줄일 수 있습니다. 출차는 동2문(24시간 운영)이 유리합니다."
+      ? "공연장과 가까운 구역은 시작 1시간 전에 먼저 찹니다. 한 구역 옆으로 옮기면 대기 10~15분을 줄일 수 있습니다. 출차는 동2문(24시간 운영)이 유리합니다."
       : venue.zone + "이 가장 가깝습니다(" + venue.gate + ").";
 
     // 출차
@@ -399,6 +399,14 @@
     });
 
     fillEventSelect();
+    (function pickDefault() {
+      var list = uniqueInstances();
+      if (!list.length) return;
+      var firstDate = list[0].date;
+      var best = list.filter(function (e) { return e.date === firstDate; })
+        .sort(function (a, b) { return VENUES[b.venue].cap - VENUES[a.venue].cap; })[0];
+      if (best) $("eventSelect").value = eventKey(best);
+    })();
     $("eventSelect").addEventListener("change", renderVisitor);
     renderVisitor();
 

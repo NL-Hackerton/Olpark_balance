@@ -48,6 +48,7 @@ button{font:inherit}
 /* layout */
 main{max-width:1120px;margin:0 auto;padding:24px clamp(12px,3vw,28px) 48px}
 .panel{display:flex;flex-direction:column;gap:16px}
+.panel[hidden]{display:none !important}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .card h3{font-size:16px;font-weight:700}
